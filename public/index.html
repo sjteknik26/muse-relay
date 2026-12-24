@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muse Relay · Telegram 分流管理</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/panel.js"></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="plane" viewBox="0 0 36 36"><path fill="currentColor" d="M3 15.5 32 4 24 32 15 22 28 8 11.5 19Z"/><path fill="currentColor" opacity=".55" d="M14 24v7l5-4z"/></symbol>
+<symbol id="branch" viewBox="0 0 24 24"><path d="M5 12h3c5 0 3-7 8-7h2M8 12c5 0 3 7 8 7h2"/><circle cx="4" cy="12" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="20" cy="19" r="2"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="refreshIcon" viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M4.7 8a8 8 0 0 1 15.1 2M19.3 16a8 8 0 0 1-15.1-2"/></symbol>
+<symbol id="botsIcon" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="4"/><path d="M12 7V3H9M8 13v2m8-2v2"/></symbol>
+<symbol id="exitIcon" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m-1-8h12m-5-5 5 5-5 5"/></symbol>
+</svg>
+<p id="loading" role="status">正在加载管理面板…</p>
+<main id="login" hidden>
+  <section class="loginBox">
+    <div class="brand"><svg><use href="#plane"/></svg>Muse <i>Relay</i></div>
+    <svg class="map" viewBox="0 0 380 142" aria-hidden="true">
+      <path class="flight" d="M-20 105C70 102 50 21 131 40S172 127 254 77S324 20 410 38"/>
+      <path class="flight faint" d="M-15 68C68 47 83 133 154 102S238 0 302 60S339 104 399 93"/>
+      <circle cx="125" cy="39" r="5"/><circle cx="306" cy="63" r="4"/>
+      <g transform="translate(168 31) rotate(-9)"><use href="#plane" width="70" height="70"/></g>
+    </svg>
+    <h1>登录管理面板</h1>
+    <p>管理 Telegram 机器人、Muse 和消息分流规则。</p>
+    <form id="loginForm">
+      <label for="password">管理密码</label>
+      <input id="password" type="password" autocomplete="current-password" required placeholder="输入管理员密码">
+      <p id="loginError" class="error" role="alert"></p>
+      <button class="primary wide">登录</button>
+    </form>
+  </section>
+</main>
+<div id="desk" hidden>
+  <aside>
+    <div class="brand"><svg><use href="#plane"/></svg>Muse <i>Relay</i></div>
+    <div class="modules">
+      <button id="myMuses" aria-current="true"><svg><use href="#plane"/></svg>我的 Muse</button>
+      <button id="myGroups"><svg><use href="#branch"/></svg>群聊设置</button>
+    </div>
+    <button class="new" id="new"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>新建 Muse</button>
+    <div class="asideLabel" id="museLabel">助手列表 <span id="count"></span></div>
+    <nav id="list" aria-label="切换 Muse"></nav>
+    <div class="asideLabel" id="chatLabel" hidden>已发现的群聊 <span id="chatCount"></span></div>
+    <nav id="chatList" aria-label="切换群聊" hidden></nav>
+    <div class="foot">
+      <button id="bots"><svg class="icon" aria-hidden="true"><use href="#botsIcon"/></svg><span>Telegram </span>机器人</button>
+      <button id="logout"><svg class="icon" aria-hidden="true"><use href="#exitIcon"/></svg>退出登录</button>
+    </div>
+  </aside>
+  <main class="workspace" id="assistants">
+    <header><div class="crumb"><svg><use href="#plane"/></svg>我的 Muse <span>/</span> <b id="current"></b></div>
+      <div class="actions"><button id="help">接入说明</button><button form="editor" class="primary" id="save">保存更改</button></div>
+    </header>
+    <div class="inner">
+      <div class="title"><h1 id="title"></h1><label class="toggle"><input type="checkbox" id="enabled" form="editor" aria-label="启用 Muse" role="switch"><span></span><b id="enabledText"></b></label></div>
+      <div class="tabs" id="tabs">
+        <button data-tab="profile" aria-pressed="true">资料与角色</button>
+        <button data-tab="access">访问与附件</button>
+        <button data-tab="tools" id="toolsTab">运行与密钥</button>
+      </div>
+      <div class="columns" id="editorLayout">
+        <form id="editor">
+          <section data-page="profile">
+            <h2>基本信息</h2>
+            <div class="row"><label>名称<input id="name" required maxlength="48" placeholder="例如 用户反馈"></label>
+              <label>Telegram 机器人<select id="bot" required></select></label></div>
+            <button type="button" class="link" id="connect"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>连接另一个机器人</button>
+          </section>
+          <section data-page="access" hidden>
+            <h2>谁可以发消息</h2>
+            <div class="row"><label>私聊<select id="dm"><option value="off">关闭</option><option value="list">仅白名单用户</option><option value="public">所有用户</option></select></label>
+              <label>群聊<select id="groupMode"><option value="off">关闭</option><option value="list">仅白名单用户</option><option value="public">所有群成员</option></select></label></div>
+            <label id="userField">用户白名单<input id="users" placeholder="填写 Telegram 数字用户 ID，多个用逗号分隔"></label>
+            <div id="groupField">
+              <label>可用群聊<select id="scope"><option value="all">机器人所在的所有群</option><option value="some">仅选中的群聊</option></select></label>
+              <div id="groupChoices" hidden></div>
+              <small>在「群聊设置」中选择读取范围、配置群规和智能群管。</small>
+            </div>
+            <div class="order"><label>优先级<input type="number" id="priority" required min="0" max="100" value="50"></label>
+              <small>指定群优先，其次是用户白名单。同等范围按优先级从高到低匹配，平局时先建的 Muse 优先。</small></div>
+          </section>
+          <section data-page="access" hidden>
+            <label>附件收发<select id="attachments"><option value="off">关闭 · 仅文字</option><option value="on">开启 · 接收媒体与文件，发送图片或文档</option></select>
+              <small>接收上限 20 MiB，每次完成任务可发 1 个不超过 8 MiB 的附件。启用前请用「接入说明」更新 Muse 钩子。</small>
+            </label>
+          </section>
+          <section data-page="profile">
+            <div class="between"><h2>角色提示词</h2><button type="button" class="link" id="template">使用反馈客服模板</button></div>
+            <textarea id="prompt" rows="7" maxlength="6000" aria-label="角色提示词" placeholder="描述这个 Muse 的职责、语气和处理流程。留空时沿用它原来的行为。"></textarea>
+            <div class="between"><small>每次领取任务时传入 system_prompt。请勿填入密钥。</small><small id="length"></small></div>
+          </section>
+          <section id="runtime" data-page="tools" hidden><div class="between"><h2>运行状态</h2><button type="button" id="refresh" class="link"><svg class="icon" aria-hidden="true"><use href="#refreshIcon"/></svg>刷新</button></div>
+            <dl><div><dt>最近轮询</dt><dd id="last"></dd></div><div><dt>待处理</dt><dd id="pending"></dd></div><div><dt>已完成记录</dt><dd id="done"></dd></div></dl>
+            <small>仅统计仍保留的任务。最近轮询记录带凭据的领取请求，约每分钟更新。空闲时的无密钥检测不计入。</small>
+          </section>
+          <section id="keys" data-page="tools" hidden>
+            <h2>接入密钥</h2><p>修改或重置后，旧密钥立即失效。请同步更新对应 Muse 的连接器。</p>
+            <div class="actions">
+              <button type="button" id="manageKey">查看、复制或修改</button>
+              <button type="button" id="rotate">随机重置</button>
+            </div>
+          </section>
+          <div class="between bottom"><button type="button" id="remove" class="danger">删除 Muse</button><button class="primary" id="saveBottom">保存更改</button></div>
+        </form>
+        <div class="side">
+          <section class="route">
+            <h2>分流预览</h2>
+            <div class="tg"><svg><use href="#plane"/></svg><b id="tgName"></b></div>
+            <div class="rails"><div id="dmPreview"></div><div id="groupPreview"></div></div>
+            <div class="destination"><svg><use href="#branch"/></svg><b id="dest"></b></div>
+            <small id="summary"></small>
+          </section>
+          <p class="note">共用一个机器人时，每条消息只交给一个 Muse。要让同一用户分别私聊两个 Muse，请连接第二个机器人。</p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <main class="workspace" id="groupPage" hidden>
+    <header>
+      <div class="crumb"><svg><use href="#branch"/></svg>群聊设置</div>
+      <div class="actions"><button id="ownerSettings">全局权限</button><button id="scan">探测群聊</button><button id="saveGroup" class="primary">保存设置</button></div>
+    </header>
+    <div class="inner">
+      <p id="scanStatus" role="status" hidden></p>
+      <section id="emptyGroups">
+        <svg><use href="#branch"/></svg><h1>发现机器人所在的群聊</h1>
+        <p>点击「探测群聊」，检查已有群记录、机器人身份和发言权限。</p>
+        <button id="startScan" class="primary">探测群聊</button>
+      </section>
+      <div id="groupDetail" hidden>
+        <div class="title"><div><h1 id="chatTitle"></h1><small id="chatId"></small></div><button id="refreshGroup">刷新权限</button></div>
+        <div class="tabs" id="groupTabs">
+          <button data-view="chat" aria-pressed="true">接话与权限</button>
+          <button data-view="rules">提示词与群规</button>
+          <button data-view="guard">智能群管</button>
+        </div>
+        <section data-group="chat" class="permissions"><h2>机器人权限</h2><div id="botRights"></div></section>
+        <section data-group="chat" class="collab">
+          <h2>助手如何接话</h2>
+          <div class="modes" id="modes">
+            <button data-mode="solo">独立回复<small>只回应用户，不共享回复</small></button>
+            <button data-mode="context">自由接话<small>共享上下文，每条消息一位助手回应</small></button>
+            <button data-mode="auto">自动讨论<small>用户发起后，助手轮流补充</small></button>
+          </div>
+          <div id="participants">
+            <label class="reading">读取范围<select id="reading"><option value="all">全部群消息 · 不必 @</option><option value="direct">仅点名或回复 · 互看助手回答</option></select></label>
+            <small id="readInfo"></small>
+            <h3>参与助手</h3><p>沿用各助手的用户白名单。共享同话题近 6 小时最多 8 条助手回答。</p>
+            <div id="speakers"></div>
+            <div id="discussion">
+              <label>总发言次数<select id="turns"><option value="2">2 次</option><option value="3" selected>3 次</option><option value="4">4 次</option><option value="5">5 次</option><option value="6">6 次</option></select></label>
+              <div class="sequence" id="sequence"></div>
+              <small>从首位接话的助手开始，按列表顺序轮换。首答计入总数，10 分钟内结束。跳过无权服务该用户的助手。每次接话都会消耗 Muse 额度。</small>
+            </div>
+          </div>
+        </section>
+        <section data-group="rules" id="guidance" hidden>
+          <h2>本群专属提示词</h2>
+          <p>每位 Muse 都会收到群名、群 ID 和话题 ID。这里的提示词会追加到各自的角色设定中，仅在本群生效。</p>
+          <textarea id="groupPrompt" aria-label="本群专属提示词" rows="5" maxlength="6000" placeholder="例如，这是摄影交流群。点评时先说构图，再给出具体的拍摄建议。"></textarea>
+          <div class="between"><h2>群规与处理方式</h2><button class="link" id="ruleTemplate">填入示例</button></div>
+          <p>写清违规条件、例外和对应操作。群规对所有助手生效，只有指定的群管能自动处理违规。全局账号可单独下达指令。</p>
+          <textarea id="groupRules" aria-label="群规与处理方式" rows="6" maxlength="6000" placeholder="例如，允许分享作品链接。删除明确的刷单广告，无法确定时不处理。"></textarea>
+          <small>留空时不追加相应内容。请勿填写密钥或私人信息。</small>
+        </section>
+        <section data-group="guard" id="guard" hidden>
+          <div class="between"><h2>值班 Muse</h2><button class="link" id="editRules">编辑群规</button></div>
+          <p>普通群消息优先交给值班助手，仍按白名单过滤。点名其他机器人时沿用原分流。请先用「接入说明」更新助手钩子。</p>
+          <select id="moderator" aria-label="值班 Muse"></select>
+          <small id="guardHint"></small>
+          <div id="guardOptions" hidden>
+            <div id="guardActions"></div>
+            <p id="banWarning" hidden>超级群封禁会一并删除该成员的历史消息，解封也无法恢复。普通群会将成员移出。</p>
+            <small>每条消息最多执行一项，仅针对当前消息或发言人。保护群主、管理员、机器人和已受限成员。</small>
+          </div>
+        </section>
+        <section data-group="guard" class="collab" hidden>
+          <div class="between"><h2>近期操作</h2><button id="loadLog" class="link"><svg class="icon" aria-hidden="true"><use href="#refreshIcon"/></svg>刷新记录</button></div>
+          <small>保留 30 天，显示最近 30 条。结果未确认时请到 Telegram 核实。</small>
+          <div id="modLog" aria-live="polite"></div>
+        </section>
+        <div class="between bottom" id="groupFooter"><small id="groupHint"></small><button class="primary" id="applyGroup">保存设置</button></div>
+      </div>
+      <details id="findHelp"><summary>没有找到群聊？</summary>
+        <p>Telegram 不提供完整的历史群列表。请在目标群发送以下任一命令，再点击「探测群聊」。命令只登记群聊，不唤醒助手。</p>
+        <div id="scanCommands"></div>
+        <form id="manualGroup"><label>也可以使用已知的群 ID<input id="manualId" placeholder="例如 -1001234567890" pattern="-[1-9][0-9]{0,15}" required></label><button>查找群聊</button></form>
+        <small>探测会为已绑定本面板的机器人补订入群、退群和身份变化通知，不会发送群消息。</small>
+      </details>
+    </div>
+  </main>
+</div>
+<dialog id="dialog" aria-labelledby="modalTitle">
+  <div class="between dialogTitle"><h2 id="modalTitle"></h2><button id="close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></div>
+  <form id="ownerForm" hidden>
+    <label>Telegram 数字用户 ID<input id="ownerId" inputmode="numeric" pattern="[1-9][0-9]{0,15}" autocomplete="off" placeholder="留空并保存可解除绑定"></label>
+    <small>私聊已连接的机器人发送 /muse_id，核对自己的 ID。仅可绑定一个账号。</small>
+    <p>所有机器人都认这个账号。本人在群内回复目标消息，发送「封禁他」「禁言他」或「删除这条消息」，也可用 /ban、/mute 或 /delete。禁言持续 1 小时。</p>
+    <p>直接指令不需要开启智能群管或 Muse，机器人须有相应管理员权限。超级群封禁会清除该成员的历史消息，无法恢复。</p>
+    <div class="actions"><button class="primary">保存全局权限</button></div>
+  </form>
+  <div id="botPanel" hidden>
+    <div id="botList"></div>
+    <form id="addBot">
+      <label>BotFather Token<input id="token" type="password" required autocomplete="off" placeholder="粘贴新机器人的 Token"></label>
+      <p>连接后会替换它原来的 Webhook。提交同一新增机器人的新 Token 可更新绑定。</p>
+      <button class="primary wide">连接并设置 Webhook</button>
+    </form>
+  </div>
+  <div id="guide" hidden>
+    <button id="showKey" class="wide">查看接入密钥</button>
+    <div id="secretArea" hidden>
+      <p id="keyNote"></p>
+      <div class="copy" id="keyRow"><input readonly id="key" aria-label="接入密钥" autocomplete="off"><button id="copyKey">复制密钥</button></div>
+      <div class="actions"><button id="editKey">修改密钥</button></div>
+      <form id="keyForm" hidden>
+        <label>新密钥<input id="newKey" autocomplete="off" minlength="16" maxlength="128" required placeholder="16 至 128 位，建议使用随机值"></label>
+        <small>可用字母、数字及 . _ ~ + / -。保存后旧密钥立即失效。</small>
+        <div class="actions"><button type="button" id="cancelKey">取消</button><button class="primary">保存新密钥</button></div>
+      </form>
+    </div>
+    <p>新建 Muse 默认开启无密钥检测，供无法使用凭据的钩子查询任务。知道检测编号的人可以看到是否有待领任务，无法读取或领取消息。关闭后旧编号失效。</p>
+    <button id="toggleSignal" class="wide">开启无密钥检测</button>
+    <p id="guideMode"></p>
+    <textarea readonly id="instructions" rows="10" aria-label="接入说明"></textarea>
+    <button id="copyGuide" class="primary wide">复制接入说明</button>
+  </div>
+  <div id="confirmPanel" hidden><p id="question"></p><div class="actions"><button id="cancel">取消</button><button id="yes" class="primary">确认</button></div></div>
+  <p id="modalStatus" role="status"></p>
+  <p id="modalError" class="error" role="alert"></p>
+</dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>
